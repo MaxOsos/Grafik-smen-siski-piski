@@ -120,22 +120,24 @@
     const noSlotsEl = $('no-slots');
     noSlotsEl.parentNode.insertBefore(sel, noSlotsEl);
 
-    let breaks = [], curEmp = null, selDur = 30, busy = false, emMode = false;
+    let breaks = [], curEmp = null, selDur = 30, busy = false, emMode = false, lastWrite = 0;
 
     async function loadState() {
-        const res = await fetch(`${API_URL}?t=${Date.now()}`);
+        const res = await fetch(`${API_URL}?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('Ошибка чтения данных');
         const data = await res.json();
         breaks = Array.isArray(data.breaks) ? data.breaks : [];
     }
 
     async function saveState() {
+        lastWrite = Date.now();
         const res = await fetch(API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ breaks })
         });
         if (!res.ok) throw new Error('Ошибка сохранения данных');
+        lastWrite = Date.now();
     }
 
     const toTime = m => `${String(Math.floor((m % 1440) / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -270,23 +272,36 @@
     }
 
     async function delBreak(id) {
-        try { await loadState(); breaks = breaks.filter(b => b.id !== id); await saveState(); render(); } catch (e) {}
+        if (busy) return;
+        busy = true;
+        try {
+            await loadState();
+            breaks = breaks.filter(b => b.id !== id);
+            await saveState();
+            render();
+        } catch (e) {} finally { busy = false; }
     }
 
     async function clearAll() {
-        if (!confirm('Очистить весь график смены?')) return;
-        try { breaks = []; await saveState(); render(); } catch (e) {}
+        if (busy || !confirm('Очистить весь график смены?')) return;
+        busy = true;
+        try {
+            breaks = [];
+            await saveState();
+            render();
+        } catch (e) {} finally { busy = false; }
     }
 
     async function refresh() {
+        if (busy || Date.now() - lastWrite < 4000) return;
         try {
             await loadState();
+            if (busy || Date.now() - lastWrite < 4000) return;
             render();
             if (curEmp) updSlots();
             $('status').textContent = 'График общий для всей смены и обновляется автоматически.';
             $('status').className = 'st';
         } catch (e) {
-            render();
             $('status').textContent = e.message || 'Ошибка связи с сервером.';
             $('status').className = 'st err';
         }
@@ -302,7 +317,7 @@
 
     render();
     refresh();
-    setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+    setInterval(() => { if (!document.hidden) refresh(); }, 10000);
 </script>
 </body>
 </html>
