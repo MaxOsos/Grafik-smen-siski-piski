@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>График перерывов (23:00 – 09:00)</title>
+    <script src="/fx.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { background: #0f172a; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; }
@@ -15,6 +16,9 @@
         .c { color: #22d3ee; font-weight: 600; }
         .y { color: #facc15; font-weight: 600; }
         .r { color: #fb7185; font-weight: 600; }
+        .btns { display: flex; gap: 8px; align-items: center; }
+        .btn-s { padding: 8px 13px; background: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .btn-s:hover { background: #334155; }
         .btn-c { padding: 8px 14px; background: rgba(244,63,94,.12); color: #fb7185; border: 1px solid rgba(244,63,94,.35); border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
         .btn-c:hover { background: rgba(244,63,94,.25); }
         .tl-wrap { margin-bottom: 22px; }
@@ -27,7 +31,8 @@
         th { padding: 13px 16px; font-size: 11px; text-transform: uppercase; color: #94a3b8; border-bottom: 1px solid #334155; background: rgba(15,23,42,.4); }
         td { padding: 13px 16px; border-bottom: 1px solid rgba(51,65,85,.5); vertical-align: middle; }
         tr:last-child td { border-bottom: none; }
-        .emp { font-weight: 600; font-size: 15px; }
+        tr:hover td { background: rgba(51,65,85,.2); }
+        .emp { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; }
         .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 9px; font-size: 13px; background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.35); color: #34d399; }
         .badge.em { background: rgba(244,63,94,.18); border-color: rgba(244,63,94,.6); color: #fda4af; font-weight: 700; }
@@ -64,7 +69,10 @@
             <h1>График перерывов</h1>
             <p class="sub">Смена: с <span class="g">23:00</span> до <span class="c">09:00</span> • Перерывы: <span class="y">от 10 до 40 минут</span>, не больше <span class="y">2 человек</span> одновременно • <span class="r">1 экстренный</span> — третьим</p>
         </div>
-        <button id="clear-btn" class="btn-c">Очистить всю таблицу</button>
+        <div class="btns">
+            <button id="sound-btn" class="btn-s"></button>
+            <button id="clear-btn" class="btn-c">Очистить всю таблицу</button>
+        </div>
     </header>
     <div class="tl-wrap">
         <div class="tl-lbl"><span>23:00</span><span>01:00</span><span>03:00</span><span>05:00</span><span>07:00</span><span>09:00</span></div>
@@ -184,20 +192,64 @@
         sb.disabled = !ok || busy;
     }
 
+    function rowFor(name) {
+        return [...document.querySelectorAll('#schedule-body tr')].find(tr => tr.dataset.employee === name);
+    }
+
+    async function playFx(name, brk) {
+        try {
+            if (window.FX && typeof FX.play === 'function') {
+                await FX.play(name, brk, rowFor(name));
+            }
+        } catch (e) {}
+        if (!brk) return;
+        const badge = document.querySelector(`[data-break-id="${brk.id}"]`);
+        if (badge) {
+            badge.classList.remove('fx-new');
+            void badge.offsetWidth;
+            badge.classList.add('fx-new');
+        }
+    }
+
+    function renderSoundBtn() {
+        const btn = $('sound-btn');
+        const muted = window.FX ? FX.muted : false;
+        btn.textContent = muted ? '🔇 Без звука' : '🔊 Звук';
+        btn.title = muted ? 'Включить звуковые эффекты' : 'Выключить звуковые эффекты';
+    }
+
     function render() {
         const tbody = $('schedule-body');
         tbody.innerHTML = '';
         staff.forEach(name => {
             const tr = document.createElement('tr');
+            tr.dataset.employee = name;
+
             const td1 = document.createElement('td');
-            td1.className = 'emp';
-            td1.textContent = name;
+            const nw = document.createElement('div');
+            nw.className = 'emp';
+            const nt = document.createElement('span');
+            nt.textContent = name;
+            nw.appendChild(nt);
+
+            try {
+                if (window.FX && typeof FX.icon === 'function') {
+                    const ic = FX.icon(name, () => {
+                        const own = breaks.filter(b => b.employee === name);
+                        const latest = own.reduce((a, b) => (!a || b.id > a.id ? b : a), null);
+                        playFx(name, latest);
+                    });
+                    if (ic) nw.appendChild(ic);
+                }
+            } catch (e) {}
+            td1.appendChild(nw);
 
             const td2 = document.createElement('td');
             const w = document.createElement('div');
             w.className = 'wrap';
             breaks.filter(b => b.employee === name).forEach(b => {
                 const bg = document.createElement('div');
+                bg.dataset.breakId = b.id;
                 bg.className = b.emergency ? 'badge em' : 'badge';
                 const sp = document.createElement('span');
                 sp.textContent = `${b.emergency ? '[ЭКСТРЕННЫЙ] ' : ''}${toTime(b.start)} - ${toTime(b.end)} (${b.end - b.start}м)`;
@@ -257,10 +309,12 @@
             await loadState();
             if (emMode && emUsed()) throw new Error('Экстренный перерыв уже использован.');
             if (isOccupied(s, e)) throw new Error('Это время только что заняли. Выберите другой слот.');
-            breaks.push({ id: Date.now(), employee: emp, start: s, end: e, emergency: emMode });
+            const nb = { id: Date.now(), employee: emp, start: s, end: e, emergency: emMode };
+            breaks.push(nb);
             await saveState();
             render();
             closeM();
+            playFx(emp, nb);
         } catch (err) {
             render();
             $('modal-err').textContent = err.message || 'Ошибка сохранения';
@@ -312,12 +366,4 @@
     $('em-check').onchange = e => { emMode = e.target.checked; updSlots(); };
     $('cancel-btn').onclick = closeM;
     $('clear-btn').onclick = clearAll;
-    $('modal').onclick = e => { if (e.target.id === 'modal') closeM(); };
-    document.onkeydown = e => { if (e.key === 'Escape') closeM(); };
-
-    render();
-    refresh();
-    setInterval(() => { if (!document.hidden) refresh(); }, 10000);
-</script>
-</body>
-</html>
+    $('sound-btn').onclick = () => {
