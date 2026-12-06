@@ -160,7 +160,7 @@
         const prev = sel.value;
         sel.innerHTML = '';
         let ok = false;
-        for (let s = BREAK_START; BREAK_END >= s + selDur; s += 10) {
+        for (let s = BREAK_START; BREAK_END >= s + selDur; s += 5) {
             const e = s + selDur;
             if (isOccupied(s, e)) continue;
             const o = document.createElement('option');
