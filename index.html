@@ -367,3 +367,16 @@
     $('cancel-btn').onclick = closeM;
     $('clear-btn').onclick = clearAll;
     $('sound-btn').onclick = () => {
+        try { if (window.FX) FX.toggleMute(); } catch (e) {}
+        renderSoundBtn();
+    };
+    $('modal').onclick = e => { if (e.target.id === 'modal') closeM(); };
+    document.onkeydown = e => { if (e.key === 'Escape') closeM(); };
+
+    renderSoundBtn();
+    render();
+    refresh();
+    setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+</script>
+</body>
+</html>
