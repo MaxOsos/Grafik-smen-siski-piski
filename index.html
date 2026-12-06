@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>График перерывов (23:00 – 09:00)</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: #0f172a; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; }
+        .container { max-width: 1000px; margin: 0 auto; padding: 28px 16px; }
+        header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; border-bottom: 1px solid #334155; padding-bottom: 20px; margin-bottom: 24px; }
+        h1 { font-size: 26px; font-weight: 800; color: #34d399; margin-bottom: 4px; }
+        .sub { color: #94a3b8; font-size: 14px; }
+        .g { color: #34d399; font-weight: 600; }
+        .c { color: #22d3ee; font-weight: 600; }
+        .y { color: #facc15; font-weight: 600; }
+        .r { color: #fb7185; font-weight: 600; }
+        .btn-c { padding: 8px 14px; background: rgba(244,63,94,.12); color: #fb7185; border: 1px solid rgba(244,63,94,.35); border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .btn-c:hover { background: rgba(244,63,94,.25); }
+        .tl-wrap { margin-bottom: 22px; }
+        .tl-lbl { display: flex; justify-content: space-between; font-size: 11px; color: #64748b; margin-bottom: 5px; }
+        .tl-bar { position: relative; height: 12px; background: #1e293b; border: 1px solid #334155; border-radius: 99px; overflow: hidden; }
+        .tl-seg { position: absolute; top: 0; bottom: 0; background: rgba(52,211,153,.55); }
+        .tl-seg.em { background: rgba(244,63,94,.85); z-index: 2; }
+        .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; overflow-x: auto; margin-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th { padding: 13px 16px; font-size: 11px; text-transform: uppercase; color: #94a3b8; border-bottom: 1px solid #334155; background: rgba(15,23,42,.4); }
+        td { padding: 13px 16px; border-bottom: 1px solid rgba(51,65,85,.5); vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+        .emp { font-weight: 600; font-size: 15px; }
+        .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 9px; font-size: 13px; background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.35); color: #34d399; }
+        .badge.em { background: rgba(244,63,94,.18); border-color: rgba(244,63,94,.6); color: #fda4af; font-weight: 700; }
+        .del { background: none; border: none; color: inherit; opacity: .7; font-size: 17px; cursor: pointer; }
+        .del:hover { opacity: 1; color: #fff; }
+        .add { padding: 6px 12px; background: #334155; border: 1px solid #475569; border-radius: 9px; color: #e2e8f0; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .add:hover { background: #475569; }
+        .st { font-size: 12px; color: #64748b; text-align: right; }
+        .st.err { color: #fb7185; }
+        .bg-m { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+        .bg-m.open { display: flex; }
+        .box-m { background: #1e293b; border: 1px solid #334155; border-radius: 16px; max-width: 420px; width: 100%; padding: 22px; }
+        .ttl-m { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+        .lbl { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #94a3b8; margin-bottom: 7px; }
+        .d-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 16px; }
+        .d-btn { padding: 9px 4px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; background: #334155; color: #f1f5f9; cursor: pointer; }
+        .d-btn.active { background: #10b981; color: #0f172a; }
+        .t-sel { width: 100%; padding: 10px; background: #334155; border: 1px solid #475569; border-radius: 8px; color: #f1f5f9; font-size: 14px; margin-bottom: 8px; }
+        .warn { color: #fb7185; font-size: 12px; margin-bottom: 8px; display: none; }
+        .warn.show { display: block; }
+        .em-box { display: flex; align-items: flex-start; gap: 10px; padding: 11px; border-radius: 11px; border: 1px solid rgba(244,63,94,.35); background: rgba(244,63,94,.08); margin: 12px 0 18px; cursor: pointer; }
+        .em-box.dis { opacity: .45; cursor: not-allowed; }
+        .ftr-m { display: flex; justify-content: flex-end; gap: 10px; padding-top: 14px; border-top: 1px solid #334155; }
+        .b-cnl { padding: 8px 14px; background: none; border: none; color: #94a3b8; font-size: 14px; cursor: pointer; }
+        .b-sav { padding: 8px 18px; background: #10b981; color: #0f172a; border: none; border-radius: 9px; font-size: 14px; font-weight: 700; cursor: pointer; }
+        .b-sav.em { background: #f43f5e; color: #fff; }
+        .b-sav:disabled { opacity: .4; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>График перерывов</h1>
+            <p class="sub">Смена: с <span class="g">23:00</span> до <span class="c">09:00</span> • Перерывы: <span class="y">от 10 до 40 минут</span>, не больше <span class="y">2 человек</span> одновременно • <span class="r">1 экстренный</span> — третьим</p>
+        </div>
+        <button id="clear-btn" class="btn-c">Очистить всю таблицу</button>
+    </header>
+    <div class="tl-wrap">
+        <div class="tl-lbl"><span>23:00</span><span>01:00</span><span>03:00</span><span>05:00</span><span>07:00</span><span>09:00</span></div>
+        <div id="timeline" class="tl-bar"></div>
+    </div>
+    <div class="card">
+        <table>
+            <thead><tr><th style="width:28%">Сотрудник</th><th style="width:72%">Забронированные перерывы</th></tr></thead>
+            <tbody id="schedule-body"></tbody>
+        </table>
+    </div>
+    <p id="status" class="st">График общий для всей смены и обновляется автоматически.</p>
+</div>
+<div id="modal" class="bg-m">
+    <div class="box-m">
+        <h3 id="modal-title" class="ttl-m">Выбор перерыва</h3>
+        <label class="lbl">1. Длительность перерыва</label>
+        <div class="d-grid">
+            <button type="button" data-dur="10" class="d-btn">10 мин</button>
+            <button type="button" data-dur="20" class="d-btn">20 мин</button>
+            <button type="button" data-dur="30" class="d-btn">30 мин</button>
+            <button type="button" data-dur="40" class="d-btn">40 мин</button>
+        </div>
+        <label class="lbl">2. Время начала (доступные слоты)</label>
+        <p id="no-slots" class="warn">Нет доступных слотов для выбранной длительности. Все время занято!</p>
+        <p id="modal-err" class="warn"></p>
+        <label id="em-wrap" class="em-box">
+            <input id="em-check" type="checkbox" style="margin-top:3px">
+            <span>
+                <span style="display:block;font-size:13px;font-weight:700;color:#fb7185">Экстренный перерыв</span>
+                <span id="em-hint" style="display:block;font-size:11px;color:#94a3b8">Только один на всю смену. Можно взять третьим, когда уже отдыхают двое.</span>
+            </span>
+        </label>
+        <div class="ftr-m">
+            <button type="button" id="cancel-btn" class="b-cnl">Отмена</button>
+            <button type="button" id="save-btn" class="b-sav">Добавить</button>
+        </div>
+    </div>
+</div>
+<script>
+    const API_URL = '/.netlify/functions/breaks';
+    const staff = ['Дмитрий', 'Баграт', 'Алексей', 'Виктория', 'Максим', 'Максим03', 'Павел', 'Медет'];
+    const SHIFT_START = 23 * 60;
+    const SHIFT_END = (24 + 9) * 60;
+    const BREAK_START = 23 * 60;
+    const BREAK_END = (24 + 9) * 60;
+    const MAX_PARALLEL = 2;
+    const NO_OVERLAP = { 'Дмитрий': ['Баграт', 'Максим03'], 'Баграт': ['Дмитрий'], 'Максим03': ['Дмитрий'] };
+    const $ = id => document.getElementById(id);
+
+    const sel = document.createElement('select');
+    sel.className = 't-sel';
+    const noSlotsEl = $('no-slots');
+    noSlotsEl.parentNode.insertBefore(sel, noSlotsEl);
+
+    let breaks = [], curEmp = null, selDur = 30, busy = false, emMode = false;
+
+    async function loadState() {
+        const res = await fetch(`${API_URL}?t=${Date.now()}`);
+        if (!res.ok) throw new Error('Ошибка чтения данных');
+        const data = await res.json();
+        breaks = Array.isArray(data.breaks) ? data.breaks : [];
+    }
+
+    async function saveState() {
+        const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ breaks })
+        });
+        if (!res.ok) throw new Error('Ошибка сохранения данных');
+    }
+
+    const toTime = m => `${String(Math.floor((m % 1440) / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const emUsed = () => breaks.some(b => b.emergency);
+
+    function maxOv(list, s, e) {
+        const pts = [s, ...list.filter(b => b.start > s && b.start < e).map(b => b.start)];
+        return Math.max(0, ...pts.map(t => list.filter(b => b.start <= t && t < b.end).length));
+    }
+
+    function isOccupied(s, e) {
+        const ov = breaks.filter(b => s < b.end && b.start < e);
+        if (ov.some(b => b.employee === curEmp)) return true;
+        if (ov.some(b => (NO_OVERLAP[curEmp] || []).includes(b.employee))) return true;
+        if (emMode) return false;
+        return maxOv(ov.filter(b => !b.emergency), s, e) >= MAX_PARALLEL;
+    }
+
+    function updSlots() {
+        const prev = sel.value;
+        sel.innerHTML = '';
+        let ok = false;
+        for (let s = BREAK_START; BREAK_END >= s + selDur; s += 10) {
+            const e = s + selDur;
+            if (isOccupied(s, e)) continue;
+            const o = document.createElement('option');
+            o.value = s;
+            o.textContent = `${toTime(s)} (до ${toTime(e)})`;
+            sel.appendChild(o);
+            ok = true;
+        }
+        if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+
+        const used = emUsed();
+        if (used && emMode) { emMode = false; $('em-check').checked = false; return updSlots(); }
+        $('em-check').disabled = used;
+        $('em-wrap').classList.toggle('dis', used);
+        $('em-hint').textContent = used ? 'Экстренный перерыв на эту смену уже использован.' : 'Только один на всю смену. Можно взять третьим, когда уже отдыхают двое.';
+
+        const sb = $('save-btn');
+        sb.textContent = emMode ? 'Добавить экстренный' : 'Добавить';
+        sb.classList.toggle('em', emMode);
+        noSlotsEl.classList.toggle('show', !ok);
+        sb.disabled = !ok || busy;
+    }
+
+    function render() {
+        const tbody = $('schedule-body');
+        tbody.innerHTML = '';
+        staff.forEach(name => {
+            const tr = document.createElement('tr');
+            const td1 = document.createElement('td');
+            td1.className = 'emp';
+            td1.textContent = name;
+
+            const td2 = document.createElement('td');
+            const w = document.createElement('div');
+            w.className = 'wrap';
+            breaks.filter(b => b.employee === name).forEach(b => {
+                const bg = document.createElement('div');
+                bg.className = b.emergency ? 'badge em' : 'badge';
+                const sp = document.createElement('span');
+                sp.textContent = `${b.emergency ? '[ЭКСТРЕННЫЙ] ' : ''}${toTime(b.start)} - ${toTime(b.end)} (${b.end - b.start}м)`;
+                const dl = document.createElement('button');
+                dl.className = 'del';
+                dl.innerHTML = '&times;';
+                dl.onclick = () => delBreak(b.id);
+                bg.append(sp, dl);
+                w.appendChild(bg);
+            });
+            const ab = document.createElement('button');
+            ab.className = 'add';
+            ab.textContent = '+ Взять перерыв';
+            ab.onclick = () => openM(name);
+            w.appendChild(ab);
+            td2.appendChild(w);
+            tr.append(td1, td2);
+            tbody.appendChild(tr);
+        });
+
+        const tl = $('timeline');
+        tl.innerHTML = '';
+        const span = SHIFT_END - SHIFT_START;
+        breaks.forEach(b => {
+            const seg = document.createElement('div');
+            seg.className = b.emergency ? 'tl-seg em' : 'tl-seg';
+            seg.style.left = `${((b.start - SHIFT_START) / span) * 100}%`;
+            seg.style.width = `${((b.end - b.start) / span) * 100}%`;
+            seg.title = `${b.employee}: ${toTime(b.start)} – ${toTime(b.end)}`;
+            tl.appendChild(seg);
+        });
+    }
+
+    function openM(name) {
+        curEmp = name;
+        $('modal-title').textContent = `Добавить перерыв для: ${name}`;
+        $('modal-err').classList.remove('show');
+        emMode = false;
+        $('em-check').checked = false;
+        setDur(30);
+        $('modal').classList.add('open');
+    }
+
+    function closeM() { $('modal').classList.remove('open'); curEmp = null; }
+
+    function setDur(m) {
+        selDur = m;
+        document.querySelectorAll('.d-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.dur) === m));
+        updSlots();
+    }
+
+    async function saveBreak() {
+        if (!sel.value || !curEmp || busy) return;
+        const s = Number(sel.value), e = s + selDur, emp = curEmp;
+        busy = true; updSlots();
+        try {
+            await loadState();
+            if (emMode && emUsed()) throw new Error('Экстренный перерыв уже использован.');
+            if (isOccupied(s, e)) throw new Error('Это время только что заняли. Выберите другой слот.');
+            breaks.push({ id: Date.now(), employee: emp, start: s, end: e, emergency: emMode });
+            await saveState();
+            render();
+            closeM();
+        } catch (err) {
+            render();
+            $('modal-err').textContent = err.message || 'Ошибка сохранения';
+            $('modal-err').classList.add('show');
+        } finally {
+            busy = false;
+            if (curEmp) updSlots();
+        }
+    }
+
+    async function delBreak(id) {
+        try { await loadState(); breaks = breaks.filter(b => b.id !== id); await saveState(); render(); } catch (e) {}
+    }
+
+    async function clearAll() {
+        if (!confirm('Очистить весь график смены?')) return;
+        try { breaks = []; await saveState(); render(); } catch (e) {}
+    }
+
+    async function refresh() {
+        try {
+            await loadState();
+            render();
+            if (curEmp) updSlots();
+            $('status').textContent = 'График общий для всей смены и обновляется автоматически.';
+            $('status').className = 'st';
+        } catch (e) {
+            render();
+            $('status').textContent = e.message || 'Ошибка связи с сервером.';
+            $('status').className = 'st err';
+        }
+    }
+
+    document.querySelectorAll('.d-btn').forEach(b => b.onclick = () => setDur(Number(b.dataset.dur)));
+    $('save-btn').onclick = saveBreak;
+    $('em-check').onchange = e => { emMode = e.target.checked; updSlots(); };
+    $('cancel-btn').onclick = closeM;
+    $('clear-btn').onclick = clearAll;
+    $('modal').onclick = e => { if (e.target.id === 'modal') closeM(); };
+    document.onkeydown = e => { if (e.key === 'Escape') closeM(); };
+
+    render();
+    refresh();
+    setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+</script>
+</body>
+</html>
