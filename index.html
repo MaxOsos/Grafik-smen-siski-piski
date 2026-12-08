@@ -175,10 +175,10 @@
             const pitch = 0.92 + Math.random() * 0.22;
             const tempo = 0.92 + Math.random() * 0.20;
 
-            let formants =;
-            if (sc.v === 'o') formants =;
-            if (sc.v === 'u') formants =;
-            if (sc.v === 'i') formants =;
+            let f1 = 750, f2 = 1250, f3 = 2500;
+            if (sc.v === 'o') { f1 = 500; f2 = 900; f3 = 2400; }
+            if (sc.v === 'u') { f1 = 350; f2 = 750; f3 = 2300; }
+            if (sc.v === 'i') { f1 = 340; f2 = 2150; f3 = 2850; }
 
             const osc1 = ctx.createOscillator();
             const osc2 = ctx.createOscillator();
@@ -218,15 +218,18 @@
             env.gain.setValueAtTime(0.24, Math.max(now + 0.05, endT - 0.12));
             env.gain.exponentialRampToValueAtTime(0.001, endT);
 
-            formants.forEach((fFreq, i) => {
+            const addFormant = (freq, q, vol) => {
                 const flt = ctx.createBiquadFilter();
                 flt.type = 'bandpass';
-                flt.frequency.value = fFreq * (0.96 + Math.random() * 0.08);
-                flt.Q.value = i === 0 ? 3.5 : (i === 1 ? 4.5 : 6.0);
-                const fGain = ctx.createGain();
-                fGain.gain.value = i === 0 ? 1.0 : (i === 1 ? 0.65 : 0.25);
-                mix.connect(flt).connect(fGain).connect(env);
-            });
+                flt.frequency.value = freq * (0.96 + Math.random() * 0.08);
+                flt.Q.value = q;
+                const g = ctx.createGain();
+                g.gain.value = vol;
+                mix.connect(flt).connect(g).connect(env);
+            };
+            addFormant(f1, 3.5, 1.0);
+            addFormant(f2, 4.5, 0.65);
+            addFormant(f3, 6.0, 0.25);
 
             env.connect(ctx.destination);
             osc1.start(now); osc2.start(now); vib.start(now);
@@ -301,7 +304,6 @@
         noSlotsEl.classList.toggle('show', !ok);
         sb.disabled = !ok || busy;
     }
-
     function render() {
         const tbody = $('schedule-body');
         tbody.innerHTML = '';
