@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>График перерывов (23:00 – 09:00)</title>
-    <script src="/fx.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { background: #0f172a; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; }
@@ -16,9 +15,6 @@
         .c { color: #22d3ee; font-weight: 600; }
         .y { color: #facc15; font-weight: 600; }
         .r { color: #fb7185; font-weight: 600; }
-        .btns { display: flex; gap: 8px; align-items: center; }
-        .btn-s { padding: 8px 13px; background: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .btn-s:hover { background: #334155; }
         .btn-c { padding: 8px 14px; background: rgba(244,63,94,.12); color: #fb7185; border: 1px solid rgba(244,63,94,.35); border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
         .btn-c:hover { background: rgba(244,63,94,.25); }
         .tl-wrap { margin-bottom: 22px; }
@@ -31,15 +27,34 @@
         th { padding: 13px 16px; font-size: 11px; text-transform: uppercase; color: #94a3b8; border-bottom: 1px solid #334155; background: rgba(15,23,42,.4); }
         td { padding: 13px 16px; border-bottom: 1px solid rgba(51,65,85,.5); vertical-align: middle; }
         tr:last-child td { border-bottom: none; }
-        tr:hover td { background: rgba(51,65,85,.2); }
-        .emp { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+        .emp-cell { display: flex; flex-direction: column; gap: 3px; }
+        .emp { font-weight: 600; font-size: 15px; }
+        .emp-stat { font-size: 11px; color: #94a3b8; }
+        .emp-stat.full { color: #fb7185; font-weight: 600; }
         .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 9px; font-size: 13px; background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.35); color: #34d399; }
         .badge.em { background: rgba(244,63,94,.18); border-color: rgba(244,63,94,.6); color: #fda4af; font-weight: 700; }
         .del { background: none; border: none; color: inherit; opacity: .7; font-size: 17px; cursor: pointer; }
         .del:hover { opacity: 1; color: #fff; }
-        .add { padding: 6px 12px; background: #334155; border: 1px solid #475569; border-radius: 9px; color: #e2e8f0; font-size: 12px; font-weight: 700; cursor: pointer; }
-        .add:hover { background: #475569; }
+        .add {
+            padding: 6px 12px;
+            background: #334155;
+            border: 2px solid #475569;
+            border-radius: 9px;
+            color: #e2e8f0;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .add:hover:not(:disabled) {
+            background: #1e293b;
+            border-color: #34d399;
+            color: #34d399;
+            box-shadow: 0 0 12px rgba(52, 211, 153, 0.65), inset 0 0 6px rgba(52, 211, 153, 0.25);
+            transform: translateY(-1px);
+        }
+        .add:disabled { opacity: 0.45; cursor: not-allowed; border-color: #334155; }
         .st { font-size: 12px; color: #64748b; text-align: right; }
         .st.err { color: #fb7185; }
         .bg-m { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
@@ -50,6 +65,7 @@
         .d-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 16px; }
         .d-btn { padding: 9px 4px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; background: #334155; color: #f1f5f9; cursor: pointer; }
         .d-btn.active { background: #10b981; color: #0f172a; }
+        .d-btn:disabled { opacity: 0.35; cursor: not-allowed; }
         .t-sel { width: 100%; padding: 10px; background: #334155; border: 1px solid #475569; border-radius: 8px; color: #f1f5f9; font-size: 14px; margin-bottom: 8px; }
         .warn { color: #fb7185; font-size: 12px; margin-bottom: 8px; display: none; }
         .warn.show { display: block; }
@@ -67,12 +83,9 @@
     <header>
         <div>
             <h1>График перерывов</h1>
-            <p class="sub">Смена: с <span class="g">23:00</span> до <span class="c">09:00</span> • Перерывы: <span class="y">от 10 до 40 минут</span>, не больше <span class="y">2 человек</span> одновременно • <span class="r">1 экстренный</span> — третьим</p>
+            <p class="sub">Смена: <span class="g">23:00</span> – <span class="c">09:00</span> • По <span class="y">10–40 мин</span> (не более <span class="y">1ч 30м</span> на человека, до <span class="y">2 чел.</span> сразу) • <span class="r">1 экстренный</span> — третьим</p>
         </div>
-        <div class="btns">
-            <button id="sound-btn" class="btn-s"></button>
-            <button id="clear-btn" class="btn-c">Очистить всю таблицу</button>
-        </div>
+        <button id="clear-btn" class="btn-c">Очистить всю таблицу</button>
     </header>
     <div class="tl-wrap">
         <div class="tl-lbl"><span>23:00</span><span>01:00</span><span>03:00</span><span>05:00</span><span>07:00</span><span>09:00</span></div>
@@ -113,14 +126,16 @@
     </div>
 </div>
 <script>
-    const API_URL = '/.netlify/functions/breaks';
+    const DB_URL = 'ВСТАВЬТЕ_ССЫЛКУ_FIREBASE_СЮДА/breaks.json';
     const staff = ['Дмитрий', 'Баграт', 'Алексей', 'Виктория', 'Максим', 'Максим03', 'Павел', 'Медет'];
+
     const SHIFT_START = 23 * 60;
     const SHIFT_END = (24 + 9) * 60;
     const BREAK_START = 23 * 60;
     const BREAK_END = (24 + 9) * 60;
     const MAX_PARALLEL = 2;
-    const NO_OVERLAP = { 'Дмитрий': ['Баграт', 'Максим03'], 'Баграт': ['Дмитрий', 'Максим03'], 'Максим03': ['Дмитрий', 'Баграт'] };
+    const MAX_EMP_MINS = 90;
+    const NO_OVERLAP = { 'Дмитрий': ['Баграт', 'Максим03'], 'Баграт': ['Дмитрий'], 'Максим03': ['Дмитрий'] };
     const $ = id => document.getElementById(id);
 
     const sel = document.createElement('select');
@@ -128,28 +143,115 @@
     const noSlotsEl = $('no-slots');
     noSlotsEl.parentNode.insertBefore(sel, noSlotsEl);
 
-    let breaks = [], curEmp = null, selDur = 30, busy = false, emMode = false, lastWrite = 0;
+    let breaks = [], curEmp = null, selDur = 30, busy = false, emMode = false;
 
-    async function loadState() {
-        const res = await fetch(`${API_URL}?t=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) throw new Error('Ошибка чтения данных');
+    let actx = null, lastIdx = -1;
+    function playFunnyScream() {
+        try {
+            actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+            if (actx.state === 'suspended') actx.resume();
+            const ctx = actx, now = ctx.currentTime + 0.01;
+
+            const screams = [
+                { pts: [[210, 0], [540, 0.09], [890, 0.22], [1150, 0.35], [480, 0.55]], vib: 24, rasp: 140 },
+                { pts: [[480, 0], [920, 0.07], [610, 0.16], [1080, 0.28], [320, 0.48]], vib: 32, rasp: 180 },
+                { pts: [[180, 0], [260, 0.12], [980, 0.20], [1240, 0.38], [820, 0.52]], vib: 19, rasp: 110 },
+                { pts: [[750, 0], [1320, 0.10], [1180, 0.25], [1450, 0.36], [520, 0.55]], vib: 36, rasp: 90 },
+                { pts: [[340, 0], [680, 0.06], [360, 0.13], [790, 0.20], [390, 0.27], [950, 0.36], [300, 0.52]], vib: 22, rasp: 150 },
+                { pts: [[620, 0], [580, 0.10], [1120, 0.18], [1050, 0.35], [290, 0.58]], vib: 28, rasp: 160 },
+                { pts: [[250, 0], [840, 0.08], [410, 0.19], [990, 0.30], [1280, 0.44]], vib: 30, rasp: 170 },
+                { pts: [[520, 0], [980, 0.11], [940, 0.28], [670, 0.42], [240, 0.60]], vib: 16, rasp: 130 },
+                { pts: [[890, 0], [1380, 0.08], [720, 0.18], [1290, 0.29], [440, 0.46]], vib: 35, rasp: 120 },
+                { pts: [[290, 0], [610, 0.09], [590, 0.18], [1160, 0.26], [1120, 0.42], [410, 0.56]], vib: 26, rasp: 155 },
+                { pts: [[410, 0], [860, 0.07], [1190, 0.15], [760, 0.28], [1040, 0.39], [350, 0.54]], vib: 29, rasp: 145 },
+                { pts: [[195, 0], [430, 0.14], [380, 0.24], [1090, 0.32], [1340, 0.48]], vib: 21, rasp: 190 },
+                { pts: [[710, 0], [1210, 0.09], [830, 0.21], [1150, 0.33], [910, 0.45], [270, 0.62]], vib: 33, rasp: 115 },
+                { pts: [[360, 0], [950, 0.06], [880, 0.20], [540, 0.34], [820, 0.43], [220, 0.58]], vib: 25, rasp: 165 }
+            ];
+
+            let idx;
+            do { idx = Math.floor(Math.random() * screams.length); } while (idx === lastIdx);
+            lastIdx = idx;
+            const s = screams[idx];
+
+            const pitchMult = 0.85 + Math.random() * 0.5;
+            const speedMult = 0.88 + Math.random() * 0.28;
+
+            const voice = ctx.createOscillator();
+            voice.type = 'sawtooth';
+
+            const raspOsc = ctx.createOscillator();
+            raspOsc.type = 'square';
+            const raspGain = ctx.createGain();
+            raspGain.gain.value = s.rasp * (0.7 + Math.random() * 0.6);
+            raspOsc.connect(raspGain).connect(voice.frequency);
+
+            const vib = ctx.createOscillator();
+            const vibGain = ctx.createGain();
+            vib.frequency.value = s.vib + (Math.random() * 8 - 4);
+            vibGain.gain.value = 35 + Math.random() * 25;
+            vib.connect(vibGain).connect(voice.frequency);
+
+            const f1 = ctx.createBiquadFilter();
+            f1.type = 'bandpass';
+            f1.frequency.setValueAtTime(750 * pitchMult, now);
+            f1.Q.value = 2.4;
+
+            const f2 = ctx.createBiquadFilter();
+            f2.type = 'bandpass';
+            f2.frequency.setValueAtTime(1650 * pitchMult, now);
+            f2.Q.value = 3.0;
+
+            s.pts.forEach(([freq, t], i) => {
+                const targetFreq = freq * pitchMult;
+                const targetTime = now + t * speedMult;
+                if (i === 0) {
+                    voice.frequency.setValueAtTime(targetFreq, now);
+                    raspOsc.frequency.setValueAtTime(targetFreq * 0.51, now);
+                } else {
+                    voice.frequency.exponentialRampToValueAtTime(targetFreq, targetTime);
+                    raspOsc.frequency.exponentialRampToValueAtTime(targetFreq * 0.51, targetTime);
+                    f1.frequency.linearRampToValueAtTime((freq > 700 ? 450 : 850) * pitchMult, targetTime);
+                    f2.frequency.linearRampToValueAtTime((freq > 700 ? 2300 : 1400) * pitchMult, targetTime);
+                }
+            });
+
+            const endT = now + s.pts[s.pts.length - 1][1] * speedMult;
+            const env = ctx.createGain();
+            env.gain.setValueAtTime(0.001, now);
+            env.gain.exponentialRampToValueAtTime(0.22, now + 0.025);
+            env.gain.setValueAtTime(0.20, Math.max(now + 0.04, endT - 0.07));
+            env.gain.exponentialRampToValueAtTime(0.001, endT);
+
+            voice.connect(f1);
+            voice.connect(f2);
+            f1.connect(env);
+            f2.connect(env);
+            env.connect(ctx.destination);
+
+            voice.start(now); raspOsc.start(now); vib.start(now);
+            voice.stop(endT + 0.02); raspOsc.stop(endT + 0.02); vib.stop(endT + 0.02);
+        } catch (e) {}
+    }
+        async function loadState() {
+        const res = await fetch(`${DB_URL}?t=${Date.now()}`);
+        if (!res.ok) throw new Error('Ошибка чтения базы данных');
         const data = await res.json();
-        breaks = Array.isArray(data.breaks) ? data.breaks : [];
+        breaks = Array.isArray(data) ? data : [];
     }
 
     async function saveState() {
-        lastWrite = Date.now();
-        const res = await fetch(API_URL, {
-            method: 'POST',
+        const res = await fetch(DB_URL, {
+            method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ breaks })
+            body: JSON.stringify(breaks)
         });
-        if (!res.ok) throw new Error('Ошибка сохранения данных');
-        lastWrite = Date.now();
+        if (!res.ok) throw new Error('Ошибка сохранения в базу данных');
     }
 
     const toTime = m => `${String(Math.floor((m % 1440) / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     const emUsed = () => breaks.some(b => b.emergency);
+    const empUsedMins = name => breaks.filter(b => b.employee === name).reduce((sum, b) => sum + (b.end - b.start), 0);
 
     function maxOv(list, s, e) {
         const pts = [s, ...list.filter(b => b.start > s && b.start < e).map(b => b.start)];
@@ -168,14 +270,18 @@
         const prev = sel.value;
         sel.innerHTML = '';
         let ok = false;
-        for (let s = BREAK_START; BREAK_END >= s + selDur; s += 5) {
-            const e = s + selDur;
-            if (isOccupied(s, e)) continue;
-            const o = document.createElement('option');
-            o.value = s;
-            o.textContent = `${toTime(s)} (до ${toTime(e)})`;
-            sel.appendChild(o);
-            ok = true;
+        const leftMins = MAX_EMP_MINS - empUsedMins(curEmp);
+
+        if (selDur <= leftMins) {
+            for (let s = BREAK_START; BREAK_END >= s + selDur; s += 10) {
+                const e = s + selDur;
+                if (isOccupied(s, e)) continue;
+                const o = document.createElement('option');
+                o.value = s;
+                o.textContent = `${toTime(s)} (до ${toTime(e)})`;
+                sel.appendChild(o);
+                ok = true;
+            }
         }
         if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
 
@@ -188,68 +294,38 @@
         const sb = $('save-btn');
         sb.textContent = emMode ? 'Добавить экстренный' : 'Добавить';
         sb.classList.toggle('em', emMode);
+        noSlotsEl.textContent = selDur > leftMins
+            ? `Превышен лимит 1ч 30м! Осталось доступно: ${leftMins} мин.`
+            : 'Нет доступных слотов для выбранной длительности. Все время занято!';
         noSlotsEl.classList.toggle('show', !ok);
         sb.disabled = !ok || busy;
-    }
-
-    function rowFor(name) {
-        return [...document.querySelectorAll('#schedule-body tr')].find(tr => tr.dataset.employee === name);
-    }
-
-    async function playFx(name, brk) {
-        try {
-            if (window.FX && typeof FX.play === 'function') {
-                await FX.play(name, brk, rowFor(name));
-            }
-        } catch (e) {}
-        if (!brk) return;
-        const badge = document.querySelector(`[data-break-id="${brk.id}"]`);
-        if (badge) {
-            badge.classList.remove('fx-new');
-            void badge.offsetWidth;
-            badge.classList.add('fx-new');
-        }
-    }
-
-    function renderSoundBtn() {
-        const btn = $('sound-btn');
-        const muted = window.FX ? FX.muted : false;
-        btn.textContent = muted ? '🔇 Без звука' : '🔊 Звук';
-        btn.title = muted ? 'Включить звуковые эффекты' : 'Выключить звуковые эффекты';
     }
 
     function render() {
         const tbody = $('schedule-body');
         tbody.innerHTML = '';
         staff.forEach(name => {
+            const usedM = empUsedMins(name);
+            const leftM = MAX_EMP_MINS - usedM;
+
             const tr = document.createElement('tr');
-            tr.dataset.employee = name;
-
             const td1 = document.createElement('td');
-            const nw = document.createElement('div');
-            nw.className = 'emp';
-            const nt = document.createElement('span');
-            nt.textContent = name;
-            nw.appendChild(nt);
-
-            try {
-                if (window.FX && typeof FX.icon === 'function') {
-                    const ic = FX.icon(name, () => {
-                        const own = breaks.filter(b => b.employee === name);
-                        const latest = own.reduce((a, b) => (!a || b.id > a.id ? b : a), null);
-                        playFx(name, latest);
-                    });
-                    if (ic) nw.appendChild(ic);
-                }
-            } catch (e) {}
-            td1.appendChild(nw);
+            const ec = document.createElement('div');
+            ec.className = 'emp-cell';
+            const en = document.createElement('div');
+            en.className = 'emp';
+            en.textContent = name;
+            const es = document.createElement('div');
+            es.className = leftM <= 0 ? 'emp-stat full' : 'emp-stat';
+            es.textContent = `${usedM} / 90 мин`;
+            ec.append(en, es);
+            td1.appendChild(ec);
 
             const td2 = document.createElement('td');
             const w = document.createElement('div');
             w.className = 'wrap';
             breaks.filter(b => b.employee === name).forEach(b => {
                 const bg = document.createElement('div');
-                bg.dataset.breakId = b.id;
                 bg.className = b.emergency ? 'badge em' : 'badge';
                 const sp = document.createElement('span');
                 sp.textContent = `${b.emergency ? '[ЭКСТРЕННЫЙ] ' : ''}${toTime(b.start)} - ${toTime(b.end)} (${b.end - b.start}м)`;
@@ -262,8 +338,14 @@
             });
             const ab = document.createElement('button');
             ab.className = 'add';
-            ab.textContent = '+ Взять перерыв';
-            ab.onclick = () => openM(name);
+            if (leftM <= 0) {
+                ab.textContent = 'Лимит 1ч 30м';
+                ab.disabled = true;
+            } else {
+                ab.textContent = '+ Взять перерыв';
+                ab.onmouseenter = playFunnyScream;
+                ab.onclick = () => openM(name);
+            }
             w.appendChild(ab);
             td2.appendChild(w);
             tr.append(td1, td2);
@@ -285,11 +367,17 @@
 
     function openM(name) {
         curEmp = name;
-        $('modal-title').textContent = `Добавить перерыв для: ${name}`;
+        const leftM = MAX_EMP_MINS - empUsedMins(name);
+        $('modal-title').textContent = `${name} (осталось ${leftM} мин)`;
         $('modal-err').classList.remove('show');
         emMode = false;
         $('em-check').checked = false;
-        setDur(30);
+
+        document.querySelectorAll('.d-btn').forEach(b => {
+            b.disabled = Number(b.dataset.dur) > leftM;
+        });
+        const bestDur = [30, 20, 10, 40].find(d => d <= leftM) || 10;
+        setDur(bestDur);
         $('modal').classList.add('open');
     }
 
@@ -307,14 +395,13 @@
         busy = true; updSlots();
         try {
             await loadState();
+            if (empUsedMins(emp) + selDur > MAX_EMP_MINS) throw new Error('Превышен общий лимит 1 час 30 минут за смену.');
             if (emMode && emUsed()) throw new Error('Экстренный перерыв уже использован.');
             if (isOccupied(s, e)) throw new Error('Это время только что заняли. Выберите другой слот.');
-            const nb = { id: Date.now(), employee: emp, start: s, end: e, emergency: emMode };
-            breaks.push(nb);
+            breaks.push({ id: Date.now(), employee: emp, start: s, end: e, emergency: emMode });
             await saveState();
             render();
             closeM();
-            playFx(emp, nb);
         } catch (err) {
             render();
             $('modal-err').textContent = err.message || 'Ошибка сохранения';
@@ -326,37 +413,24 @@
     }
 
     async function delBreak(id) {
-        if (busy) return;
-        busy = true;
-        try {
-            await loadState();
-            breaks = breaks.filter(b => b.id !== id);
-            await saveState();
-            render();
-        } catch (e) {} finally { busy = false; }
+        try { await loadState(); breaks = breaks.filter(b => b.id !== id); await saveState(); render(); } catch (e) {}
     }
 
     async function clearAll() {
-        if (busy || !confirm('Очистить весь график смены?')) return;
-        busy = true;
-        try {
-            breaks = [];
-            await saveState();
-            render();
-        } catch (e) {} finally { busy = false; }
+        if (!confirm('Очистить весь график смены?')) return;
+        try { breaks = []; await saveState(); render(); } catch (e) {}
     }
 
     async function refresh() {
-        if (busy || Date.now() - lastWrite < 4000) return;
         try {
             await loadState();
-            if (busy || Date.now() - lastWrite < 4000) return;
             render();
             if (curEmp) updSlots();
             $('status').textContent = 'График общий для всей смены и обновляется автоматически.';
             $('status').className = 'st';
         } catch (e) {
-            $('status').textContent = e.message || 'Ошибка связи с сервером.';
+            render();
+            $('status').textContent = 'Не удалось подключиться к базе данных.';
             $('status').className = 'st err';
         }
     }
@@ -366,17 +440,12 @@
     $('em-check').onchange = e => { emMode = e.target.checked; updSlots(); };
     $('cancel-btn').onclick = closeM;
     $('clear-btn').onclick = clearAll;
-    $('sound-btn').onclick = () => {
-        try { if (window.FX) FX.toggleMute(); } catch (e) {}
-        renderSoundBtn();
-    };
     $('modal').onclick = e => { if (e.target.id === 'modal') closeM(); };
     document.onkeydown = e => { if (e.key === 'Escape') closeM(); };
 
-    renderSoundBtn();
     render();
     refresh();
-    setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+    setInterval(() => { if (!document.hidden) refresh(); }, 15000);
 </script>
 </body>
 </html>
