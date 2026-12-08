@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>График перерывов (23:00 – 09:00)</title>
+    <script src="/fx.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { background: #0f172a; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; }
@@ -310,7 +311,6 @@
         staff.forEach(name => {
             const usedM = empUsedMins(name);
             const leftM = MAX_EMP_MINS - usedM;
-
             const tr = document.createElement('tr');
             const td1 = document.createElement('td');
             const ec = document.createElement('div');
@@ -318,6 +318,15 @@
             const en = document.createElement('div');
             en.className = 'emp';
             en.textContent = name;
+            try {
+    if (window.FX && FX.icon) {
+        const ic = FX.icon(name, () => {
+            const own = breaks.filter(b => b.employee === name);
+            if (FX.play) FX.play(name, own[own.length - 1] || null, tr);
+        });
+        if (ic) en.appendChild(ic);
+    }
+} catch (e) {}
             const es = document.createElement('div');
             es.className = leftM <= 0 ? 'emp-stat full' : 'emp-stat';
             es.textContent = `${usedM} / 90 мин`;
@@ -405,6 +414,7 @@
             await saveState();
             render();
             closeM();
+            try { if (window.FX && FX.play) FX.play(emp, breaks[breaks.length - 1], document.querySelector(`tr[data-employee="${emp}"]`)); } catch (e) {}
         } catch (err) {
             render();
             $('modal-err').textContent = err.message || 'Ошибка сохранения';
