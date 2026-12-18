@@ -227,7 +227,10 @@
             <h1>🎄 График перерывов 🎄</h1>
             <p class="sub">Смена: <span class="g">23:00</span> – <span class="c">09:00</span> • По <span class="y">10–40 мин</span> (не более <span class="y">1ч 30м</span> на человека, до <span class="y">2 чел.</span> сразу) • <span class="r">1 экстренный</span> — третьим</p>
         </div>
-        <button id="clear-btn" class="btn-c">Очистить всю таблицу</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+    <button id="music-btn" class="btn-c" style="background:rgba(16,185,129,.15);color:#6ee7b7;border-color:rgba(52,211,153,.4);">🔇 Музыка</button>
+    <button id="clear-btn" class="btn-c">Очистить всю таблицу</button>
+</div>
     </header>
     <div class="tl-wrap">
         <div class="tl-lbl"><span>23:00</span><span>01:00</span><span>03:00</span><span>05:00</span><span>07:00</span><span>09:00</span></div>
@@ -277,7 +280,12 @@
     const BREAK_END = (24 + 9) * 60;
     const MAX_PARALLEL = 2;
     const MAX_EMP_MINS = 90;
-    const NO_OVERLAP = { 'Дмитрий': ['Баграт', 'Максим03'], 'Баграт': ['Дмитрий', 'Максим03'], 'Максим03': ['Дмитрий', 'Баграт'] };
+    const MIN_GAP_MINS = 60; // Минимум 60 минут отдыха между перерывами одного сотрудника
+    const NO_OVERLAP = {
+        'Дмитрий': ['Баграт', 'Максим03'],
+        'Баграт': ['Дмитрий', 'Максим03'],
+        'Максим03': ['Дмитрий', 'Баграт']
+    };
     const $ = id => document.getElementById(id);
 
     const sel = document.createElement('select');
@@ -286,98 +294,6 @@
     noSlotsEl.parentNode.insertBefore(sel, noSlotsEl);
 
     let breaks = [], curEmp = null, selDur = 30, busy = false, emMode = false;
-
-    let actx = null, lastVoice = -1;
-    function playHumanScream() {
-        try {
-            actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-            if (actx.state === 'suspended') actx.resume();
-            const ctx = actx, now = ctx.currentTime + 0.01;
-
-            const voices = [
-                { p: [[145, 0], [340, 0.07], [310, 0.22], [190, 0.42], [125, 0.58]], v: 'a', vib: 11 },
-                { p: [[240, 0], [520, 0.06], [490, 0.18], [610, 0.28], [280, 0.48]], v: 'i', vib: 15 },
-                { p: [[130, 0], [165, 0.10], [420, 0.18], [390, 0.34], [150, 0.55]], v: 'o', vib: 13 },
-                { p: [[190, 0], [380, 0.05], [210, 0.13], [430, 0.20], [220, 0.28], [460, 0.36], [180, 0.52]], v: 'a', vib: 12 },
-                { p: [[290, 0], [580, 0.08], [540, 0.26], [360, 0.42], [210, 0.58]], v: 'a', vib: 16 },
-                { p: [[155, 0], [310, 0.06], [280, 0.16], [480, 0.24], [450, 0.38], [160, 0.55]], v: 'u', vib: 14 },
-                { p: [[220, 0], [490, 0.07], [330, 0.18], [530, 0.27], [240, 0.46]], v: 'i', vib: 17 },
-                { p: [[135, 0], [295, 0.09], [270, 0.25], [230, 0.40], [120, 0.60]], v: 'o', vib: 9 },
-                { p: [[260, 0], [510, 0.06], [470, 0.15], [640, 0.24], [590, 0.36], [260, 0.52]], v: 'i', vib: 18 },
-                { p: [[175, 0], [390, 0.08], [350, 0.20], [250, 0.35], [140, 0.52]], v: 'a', vib: 12 },
-                { p: [[210, 0], [440, 0.05], [260, 0.14], [510, 0.22], [195, 0.44]], v: 'o', vib: 15 },
-                { p: [[150, 0], [220, 0.12], [470, 0.21], [440, 0.38], [170, 0.56]], v: 'a', vib: 13 }
-            ];
-
-            let idx;
-            do { idx = Math.floor(Math.random() * voices.length); } while (idx === lastVoice);
-            lastVoice = idx;
-            const sc = voices[idx];
-
-            const pitch = 0.92 + Math.random() * 0.22;
-            const tempo = 0.92 + Math.random() * 0.20;
-
-            let f1 = 750, f2 = 1250, f3 = 2500;
-            if (sc.v === 'o') { f1 = 500; f2 = 900; f3 = 2400; }
-            if (sc.v === 'u') { f1 = 350; f2 = 750; f3 = 2300; }
-            if (sc.v === 'i') { f1 = 340; f2 = 2150; f3 = 2850; }
-
-            const osc1 = ctx.createOscillator();
-            const osc2 = ctx.createOscillator();
-            osc1.type = 'sawtooth';
-            osc2.type = 'triangle';
-
-            const vib = ctx.createOscillator();
-            const vibG = ctx.createGain();
-            vib.frequency.value = sc.vib + (Math.random() * 3 - 1.5);
-            vibG.gain.value = 10 + Math.random() * 8;
-            vib.connect(vibG);
-            vibG.connect(osc1.frequency);
-            vibG.connect(osc2.frequency);
-
-            sc.p.forEach(([freq, t], i) => {
-                const f = freq * pitch;
-                const tm = now + t * tempo;
-                if (i === 0) {
-                    osc1.frequency.setValueAtTime(f, now);
-                    osc2.frequency.setValueAtTime(f * 1.006, now);
-                } else {
-                    osc1.frequency.exponentialRampToValueAtTime(f, tm);
-                    osc2.frequency.exponentialRampToValueAtTime(f * 1.006, tm);
-                }
-            });
-
-            const endT = now + sc.p[sc.p.length - 1][1] * tempo;
-
-            const mix = ctx.createGain();
-            mix.gain.value = 0.7;
-            osc1.connect(mix);
-            osc2.connect(mix);
-
-            const env = ctx.createGain();
-            env.gain.setValueAtTime(0.001, now);
-            env.gain.linearRampToValueAtTime(0.28, now + 0.035);
-            env.gain.setValueAtTime(0.24, Math.max(now + 0.05, endT - 0.12));
-            env.gain.exponentialRampToValueAtTime(0.001, endT);
-
-            const addFormant = (freq, q, vol) => {
-                const flt = ctx.createBiquadFilter();
-                flt.type = 'bandpass';
-                flt.frequency.value = freq * (0.96 + Math.random() * 0.08);
-                flt.Q.value = q;
-                const g = ctx.createGain();
-                g.gain.value = vol;
-                mix.connect(flt).connect(g).connect(env);
-            };
-            addFormant(f1, 3.5, 1.0);
-            addFormant(f2, 4.5, 0.65);
-            addFormant(f3, 6.0, 0.25);
-
-            env.connect(ctx.destination);
-            osc1.start(now); osc2.start(now); vib.start(now);
-            osc1.stop(endT + 0.02); osc2.stop(endT + 0.02); vib.stop(endT + 0.02);
-        } catch (e) {}
-    }
 
     async function loadState() {
         const res = await fetch(`${API_URL}?t=${Date.now()}`);
@@ -405,8 +321,11 @@
     }
 
     function isOccupied(s, e) {
+        // Проверка 60-минутного интервала от всех уже взятых перерывов этого сотрудника
+        const ownBreaks = breaks.filter(b => b.employee === curEmp);
+        if (ownBreaks.some(b => s < b.end + MIN_GAP_MINS && e > b.start - MIN_GAP_MINS)) return true;
+
         const ov = breaks.filter(b => s < b.end && b.start < e);
-        if (ov.some(b => b.employee === curEmp)) return true;
         if (ov.some(b => (NO_OVERLAP[curEmp] || []).includes(b.employee))) return true;
         if (emMode) return false;
         return maxOv(ov.filter(b => !b.emergency), s, e) >= MAX_PARALLEL;
@@ -442,7 +361,7 @@
         sb.classList.toggle('em', emMode);
         noSlotsEl.textContent = selDur > leftMins
             ? `Превышен лимит 1ч 30м! Осталось доступно: ${leftMins} мин.`
-            : 'Нет доступных слотов для выбранной длительности. Все время занято!';
+            : 'Нет доступных слотов (учитывая лимит 2 чел. и перерыв 60 мин после прошлого отдыха).';
         noSlotsEl.classList.toggle('show', !ok);
         sb.disabled = !ok || busy;
     }
@@ -452,7 +371,9 @@
         staff.forEach(name => {
             const usedM = empUsedMins(name);
             const leftM = MAX_EMP_MINS - usedM;
+
             const tr = document.createElement('tr');
+            tr.dataset.employee = name;
             const td1 = document.createElement('td');
             const ec = document.createElement('div');
             ec.className = 'emp-cell';
@@ -460,14 +381,15 @@
             en.className = 'emp';
             en.textContent = name;
             try {
-    if (window.FX && FX.icon) {
-        const ic = FX.icon(name, () => {
-            const own = breaks.filter(b => b.employee === name);
-            if (FX.play) FX.play(name, own[own.length - 1] || null, tr);
-        });
-        if (ic) en.appendChild(ic);
-    }
-} catch (e) {}
+                if (window.FX && FX.icon) {
+                    const ic = FX.icon(name, () => {
+                        const own = breaks.filter(b => b.employee === name).sort((a, b) => a.start - b.start);
+                        if (FX.play) FX.play(name, own[own.length - 1] || null, tr);
+                    });
+                    if (ic) en.appendChild(ic);
+                }
+            } catch (e) {}
+
             const es = document.createElement('div');
             es.className = leftM <= 0 ? 'emp-stat full' : 'emp-stat';
             es.textContent = `${usedM} / 90 мин`;
@@ -477,7 +399,11 @@
             const td2 = document.createElement('td');
             const w = document.createElement('div');
             w.className = 'wrap';
-            breaks.filter(b => b.employee === name).forEach(b => {
+
+            // Сортируем перерывы сотрудника от начала смены (23:00) к концу (09:00)
+            const sortedBreaks = breaks.filter(b => b.employee === name).sort((a, b) => a.start - b.start);
+
+            sortedBreaks.forEach(b => {
                 const bg = document.createElement('div');
                 bg.className = b.emergency ? 'badge em' : 'badge';
                 const sp = document.createElement('span');
@@ -489,6 +415,7 @@
                 bg.append(sp, dl);
                 w.appendChild(bg);
             });
+
             const ab = document.createElement('button');
             ab.className = 'add';
             if (leftM <= 0) {
@@ -496,7 +423,6 @@
                 ab.disabled = true;
             } else {
                 ab.textContent = '+ Взять перерыв';
-                ab.onmouseenter = playHumanScream;
                 ab.onclick = () => openM(name);
             }
             w.appendChild(ab);
@@ -550,12 +476,13 @@
             await loadState();
             if (empUsedMins(emp) + selDur > MAX_EMP_MINS) throw new Error('Превышен общий лимит 1 час 30 минут за смену.');
             if (emMode && emUsed()) throw new Error('Экстренный перерыв уже использован.');
-            if (isOccupied(s, e)) throw new Error('Это время только что заняли. Выберите другой слот.');
-            breaks.push({ id: Date.now(), employee: emp, start: s, end: e, emergency: emMode });
+            if (isOccupied(s, e)) throw new Error('Слот недоступен (занято или не прошло 60 минут с прошлого перерыва).');
+            const newBrk = { id: Date.now(), employee: emp, start: s, end: e, emergency: emMode };
+            breaks.push(newBrk);
             await saveState();
             render();
             closeM();
-            try { if (window.FX && FX.play) FX.play(emp, breaks[breaks.length - 1], document.querySelector(`tr[data-employee="${emp}"]`)); } catch (e) {}
+            try { if (window.FX && FX.play) FX.play(emp, newBrk, document.querySelector(`tr[data-employee="${emp}"]`)); } catch (e) {}
         } catch (err) {
             render();
             $('modal-err').textContent = err.message || 'Ошибка сохранения';
@@ -580,7 +507,7 @@
             await loadState();
             render();
             if (curEmp) updSlots();
-            $('status').textContent = 'График общий для всей смены и обновляется автоматически.';
+            $('status').textContent = 'График общий для всей смены и обновляется автоматически. С наступающим! ✨';
             $('status').className = 'st';
         } catch (e) {
             render();
@@ -588,6 +515,51 @@
             $('status').className = 'st err';
         }
     }
+
+    // Приятная фоновая новогодняя мелодия («В лесу родилась ёлочка»)
+    let bgCtx = null, bgPlaying = false, bgTimer = null, bgStep = 0;
+    const xmasMelody = [
+        [392.00, 0.5], [659.25, 0.5], [659.25, 0.5], [587.33, 0.5],
+        [659.25, 0.5], [523.25, 0.5], [392.00, 0.5], [392.00, 0.5],
+        [392.00, 0.5], [659.25, 0.5], [659.25, 0.5], [698.46, 0.5],
+        [659.25, 0.5], [587.33, 1.0], [0, 0.3],
+        [587.33, 0.5], [493.88, 0.5], [493.88, 0.5], [587.33, 0.5],
+        [523.25, 0.5], [440.00, 0.5], [392.00, 0.5], [392.00, 0.5],
+        [392.00, 0.5], [659.25, 0.5], [659.25, 0.5], [587.33, 0.5],
+        [659.25, 0.5], [523.25, 1.1], [0, 0.6]
+    ];
+
+    function playBgStep() {
+        if (!bgPlaying) return;
+        try {
+            bgCtx = bgCtx || new (window.AudioContext || window.webkitAudioContext)();
+            if (bgCtx.state === 'suspended') bgCtx.resume();
+            const [freq, dur] = xmasMelody[bgStep % xmasMelody.length];
+            bgStep++;
+
+            if (freq > 0) {
+                const now = bgCtx.currentTime;
+                const osc = bgCtx.createOscillator();
+                const gain = bgCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(0.035, now + 0.06);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 1.35);
+                osc.connect(gain).connect(bgCtx.destination);
+                osc.start(now);
+                osc.stop(now + dur * 1.4);
+            }
+            bgTimer = setTimeout(playBgStep, dur * 1000);
+        } catch (e) {}
+    }
+
+    $('music-btn').onclick = () => {
+        bgPlaying = !bgPlaying;
+        $('music-btn').textContent = bgPlaying ? '🎵 Музыка: ВКЛ' : '🔇 Музыка';
+        if (bgPlaying) playBgStep();
+        else clearTimeout(bgTimer);
+    };
 
     document.querySelectorAll('.d-btn').forEach(b => b.onclick = () => setDur(Number(b.dataset.dur)));
     $('save-btn').onclick = saveBreak;
